@@ -43,7 +43,7 @@ I will keep updating this repository with notes, examples, experiments, and proj
 
 ## 🤝 Connect
 
-**Aman Kumar**  
+**Aman kumar**  
 - GitHub: [@aman-kr-chy](https://github.com/aman-kr-chy)
 
 ---
