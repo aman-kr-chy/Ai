@@ -25,6 +25,15 @@ The goal of this repository is to understand AI concepts from the fundamentals a
 - Practice by building small projects and experiments.
 - Keep notes and code examples organized for future reference.
 
+## 🧩 Featured Project: MarketPulse
+
+MarketPulse is a planned MERN-stack B2B sales and marketing intelligence platform. Its project specification and proposed architecture are documented here:
+
+- [MarketPulse Project Documentation](docs/MARKETPULSE_PROJECT_DOCUMENTATION.md)
+- [MarketPulse Complete System Architecture](docs/MARKETPULSE_ARCHITECTURE.md)
+
+The architecture document is an implementation blueprint. The frontend and backend source code will be added as the project is developed.
+
 ## 🛠️ Tools & Technologies
 
 - Python
