@@ -2,9 +2,9 @@
 
 A personal learning repository documenting my journey into **Artificial Intelligence (AI)**, **Machine Learning (ML)**, **Deep Learning**, and modern **Generative AI**.
 
-The goal of this repository is to understand AI concepts from the fundamentals and gradually explore practical implementations, tools, and real-world applications.
+The goal is to understand AI concepts from the fundamentals and gradually explore practical implementations, tools, and real-world applications.
 
-## 📚 What I'm Learning
+## Learning roadmap
 
 | Area | Topics |
 |---|---|
@@ -16,45 +16,54 @@ The goal of this repository is to understand AI concepts from the fundamentals a
 | Agentic AI | AI agents, tool calling, workflows, and multi-agent concepts |
 | AI Development Tools | Hugging Face, LangChain, LangGraph, and MCP |
 
-## 🎯 Learning Goals
+## Featured project: MarketPulse
 
-- Build a strong foundation in AI, ML, and deep learning.
-- Understand how large language models work.
-- Learn prompt engineering and working with LLM APIs.
-- Explore RAG systems and AI agents.
-- Practice by building small projects and experiments.
-- Keep notes and code examples organized for future reference.
+MarketPulse is an educational B2B sales and marketing intelligence platform planned with the MERN stack.
 
-## 🧩 Featured Project: MarketPulse
+- [Project requirements](docs/MARKETPULSE_PROJECT_DOCUMENTATION.md)
+- [Complete system architecture](docs/MARKETPULSE_ARCHITECTURE.md)
+- [Implementation status and local setup](docs/MARKETPULSE_IMPLEMENTATION.md)
 
-MarketPulse is a planned MERN-stack B2B sales and marketing intelligence platform. Its project specification and proposed architecture are documented here:
+### Current implementation
 
-- [MarketPulse Project Documentation](docs/MARKETPULSE_PROJECT_DOCUMENTATION.md)
-- [MarketPulse Complete System Architecture](docs/MARKETPULSE_ARCHITECTURE.md)
+The foundation branch contains a React/Vite frontend shell and an Express/MongoDB backend scaffold with environment validation, security middleware, a health endpoint, and workspace scripts. Authentication and CRM business features are planned next.
 
-The architecture document is an implementation blueprint. The frontend and backend source code will be added as the project is developed.
+### Run locally
 
-## 🛠️ Tools & Technologies
+Requirements: Node.js 20.19+, npm, and MongoDB.
 
-- Python
-- Jupyter Notebook
+```bash
+npm install
+```
+
+Copy `backend/.env.example` to `backend/.env` and set your MongoDB connection string. Copy `frontend/.env.example` to `frontend/.env`.
+
+Then run from the repository root:
+
+```bash
+npm run dev
+```
+
+- Frontend: normally `http://localhost:5173`
+- Backend health: `http://localhost:5000/api/health`
+
+Never commit local `.env` files or secrets.
+
+## Learning tools
+
+- Python and Jupyter Notebook
 - Hugging Face
-- LangChain
-- LangGraph
+- LangChain and LangGraph
 - Large Language Model APIs
 - Git and GitHub
 
-*This is a learning roadmap; tools and topics will be added as I explore and implement them.*
+This is a learning roadmap; notes, examples, experiments, and projects will be added as I learn.
 
-## 📈 Progress
-
-I will keep updating this repository with notes, examples, experiments, and projects as I learn.
-
-## 🤝 Connect
+## Connect
 
 **Aman kumar**  
-- GitHub: [@aman-kr-chy](https://github.com/aman-kr-chy)
+GitHub: [@aman-kr-chy](https://github.com/aman-kr-chy)
 
 ---
 
-⭐ If you find this repository useful, feel free to explore it and share suggestions.
+⭐ Suggestions and feedback are welcome.
