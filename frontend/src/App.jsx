@@ -1,181 +1,107 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { io } from "socket.io-client";
 import api from "./services/api.js";
+import { useAuth } from "./context/AuthContext.jsx";
 
-const navigation = [
-  { label: "Overview", icon: "◫", active: true },
-  { label: "Companies", icon: "▦" },
-  { label: "Contacts", icon: "◎" },
-  { label: "Leads", icon: "↗" },
-  { label: "Activities", icon: "⌁" },
-  { label: "Campaigns", icon: "◉" },
-  { label: "Tasks", icon: "☷" },
-  { label: "Notifications", icon: "♧" }
-];
+const nav=[["Overview","◫","overview"],["Companies","▦","companies"],["Contacts","◎","contacts"],["Leads","↗","leads"],["Activities","⌁","activities"],["Campaigns","◉","campaigns"],["Tasks","☷","tasks"],["Notifications","♧","notifications"]];
+const roles={admin:"Administrator",sales_manager:"Sales Manager",sales_rep:"Sales Representative",marketing_manager:"Marketing Manager"};
+const titles={overview:"Overview",companies:"Company accounts",contacts:"Contacts",leads:"Sales leads",activities:"Website activities",campaigns:"Marketing campaigns",tasks:"Tasks & follow-ups",notifications:"Notifications"};
+const emptyForm={companies:{name:"",website:"",industry:"",city:"",state:"",country:"India",employees:"",annualRevenue:"",companySize:"small"},contacts:{firstName:"",lastName:"",email:"",phone:"",title:"",companyId:""},leads:{title:"",companyId:"",contactId:"",assignedTo:"",status:"new",source:"manual",expectedValue:"",notes:""},tasks:{title:"",description:"",priority:"medium",dueAt:"",assignedTo:"",companyId:""},campaigns:{name:"",description:"",channel:"email",status:"draft",budget:"",industry:"",city:"",companySize:"",minIntentScore:"0"}};
+const endpoints={companies:"companies",contacts:"contacts",leads:"leads",activities:"activities",campaigns:"campaigns",tasks:"tasks",notifications:"notifications"};
+const money=(v)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(v||0));
+const nice=(v)=>String(v||"").replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 
-function App() {
-  const [health, setHealth] = useState({
-    loading: true,
-    connected: false,
-    message: "Checking API connection..."
-  });
+function Login({onLogin}){
+ const [email,setEmail]=useState("admin@example.com"),[password,setPassword]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ async function submit(e){e.preventDefault();setError("");setBusy(true);try{await onLogin({email,password});}catch(err){setError(err.response?.data?.message||"Unable to sign in. Check the API and credentials.");}finally{setBusy(false);}}
+ return <div className="login-screen"><div className="login-card"><div className="brand-mark large">M</div><p className="eyebrow">B2B SALES INTELLIGENCE</p><h1>Welcome to MarketPulse</h1><p className="muted">Sign in to manage accounts, leads, and campaigns.</p><form onSubmit={submit} className="stack"><label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>{error&&<p className="error-text">{error}</p>}<button className="primary-button" disabled={busy}>{busy?"Signing in...":"Sign in"}</button></form><p className="login-hint">First run? Configure the admin in backend/.env and run <code>npm run seed:admin</code>.</p></div></div>;
+}
+function Field({label,children}){return <label className="field">{label}{children}</label>;}
+function Modal({title,onClose,children}){return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><section className="modal"><div className="modal-head"><h2>{title}</h2><button className="icon-button" onClick={onClose}>×</button></div>{children}</section></div>;}
+function Stat({label,value,detail,icon}){return <article className="stat-card"><div className="stat-top"><span className="stat-icon">{icon}</span><span className="stat-detail">{detail}</span></div><p>{label}</p><strong>{value}</strong></article>;}
 
-  useEffect(() => {
-    let active = true;
-
-    async function checkApi() {
-      try {
-        const response = await api.get("/health");
-        if (!active) return;
-
-        const databaseConnected =
-          response.data?.services?.database === "connected";
-
-        setHealth({
-          loading: false,
-          connected: databaseConnected,
-          message: databaseConnected
-            ? "API and database connected"
-            : "API is responding, database is not ready"
-        });
-      } catch {
-        if (!active) return;
-        setHealth({
-          loading: false,
-          connected: false,
-          message: "Cannot reach the API. Start the backend and check VITE_API_URL."
-        });
-      }
-    }
-
-    checkApi();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="/" aria-label="MarketPulse home">
-          <span className="brand-mark">M</span>
-          <span>
-            <strong>marketpulse</strong>
-            <small>INTELLIGENCE WORKSPACE</small>
-          </span>
-        </a>
-
-        <div className="workspace-label">WORKSPACE</div>
-        <nav className="navigation" aria-label="Main navigation">
-          {navigation.map((item) => (
-            <a
-              className={item.active ? "nav-item active" : "nav-item disabled"}
-              href={item.active ? "/" : "#"}
-              key={item.label}
-              onClick={(event) => {
-                if (!item.active) event.preventDefault();
-              }}
-              aria-disabled={!item.active}
-              title={item.active ? undefined : "Module planned for a later phase"}
-            >
-              <span className="nav-icon" aria-hidden="true">{item.icon}</span>
-              {item.label}
-              {!item.active && <span className="soon-label">Soon</span>}
-            </a>
-          ))}
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="avatar">AK</div>
-          <div>
-            <strong>Project workspace</strong>
-            <small>Development mode</small>
-          </div>
-        </div>
-      </aside>
-
-      <main className="main-content">
-        <header className="topbar">
-          <div>
-            <span className="eyebrow">WORKSPACE / OVERVIEW</span>
-            <h1>Good work starts with clarity.</h1>
-          </div>
-          <span className="environment-pill">LOCAL DEVELOPMENT</span>
-        </header>
-
-        <section className="welcome-panel">
-          <div className="welcome-copy">
-            <span className="eyebrow light">MARKETPULSE FOUNDATION</span>
-            <h2>Your sales intelligence workspace is taking shape.</h2>
-            <p>
-              This is the starting point for account management, lead
-              prioritization, website engagement tracking, and campaign analytics.
-            </p>
-          </div>
-          <div className="welcome-graphic" aria-hidden="true">
-            <div className="graphic-ring ring-one" />
-            <div className="graphic-ring ring-two" />
-            <div className="graphic-core">M</div>
-          </div>
-        </section>
-
-        <section className="section-heading">
-          <div>
-            <span className="eyebrow">PROJECT FOUNDATION</span>
-            <h2>Implementation status</h2>
-          </div>
-          <span className="phase-label">Phase 1 · Setup</span>
-        </section>
-
-        <div className="status-grid">
-          <article className="status-card">
-            <div className="status-card-top">
-              <span className="status-icon">⌘</span>
-              <span className="status-tag complete">Created</span>
-            </div>
-            <h3>React frontend</h3>
-            <p>Vite workspace, application shell, navigation, and API client.</p>
-          </article>
-
-          <article className="status-card">
-            <div className="status-card-top">
-              <span className="status-icon">⌁</span>
-              <span className="status-tag complete">Created</span>
-            </div>
-            <h3>Express backend</h3>
-            <p>Server setup, security middleware, health route, and error handling.</p>
-          </article>
-
-          <article className="status-card">
-            <div className="status-card-top">
-              <span className="status-icon">◈</span>
-              <span className={health.connected ? "status-tag complete" : "status-tag pending"}>
-                {health.loading ? "Checking" : health.connected ? "Connected" : "Not connected"}
-              </span>
-            </div>
-            <h3>MongoDB connection</h3>
-            <p>{health.message}</p>
-          </article>
-        </div>
-
-        <section className="next-panel">
-          <div>
-            <span className="eyebrow">UP NEXT</span>
-            <h2>Authentication & role-based access</h2>
-            <p>
-              The next milestone adds user registration, secure login, JWT
-              session handling, and permissions for the four MarketPulse roles.
-            </p>
-          </div>
-          <span className="next-arrow" aria-hidden="true">→</span>
-        </section>
-
-        <footer className="footer">
-          <span>MarketPulse · Build. Analyze. Prioritize. Convert.</span>
-          <span>Foundation build · v0.1.0</span>
-        </footer>
-      </main>
-    </div>
-  );
+export default function App(){
+ const {user,loading,login,logout}=useAuth();
+ const [page,setPage]=useState("overview"),[data,setData]=useState([]),[overview,setOverview]=useState(null),[users,setUsers]=useState([]),[companies,setCompanies]=useState([]),[query,setQuery]=useState(""),[modal,setModal]=useState(false),[form,setForm]=useState({}),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[unread,setUnread]=useState(0);
+ const canManage=["admin","sales_manager"].includes(user?.role),canMarket=["admin","marketing_manager"].includes(user?.role),canAnalytics=["admin","sales_manager","marketing_manager"].includes(user?.role);
+ const visibleNav=useMemo(()=>nav.filter(([label])=>label!=="Activities"||canAnalytics).filter(([label])=>label!=="Campaigns"||canMarket),[canAnalytics,canMarket]);
+ async function refresh(){
+  if(!user)return;
+  try{
+   if(page==="overview"){
+    if(canAnalytics){const r=await api.get("/analytics/overview");setOverview(r.data.data);}
+    else{const [l,t]=await Promise.all([api.get("/leads"),api.get("/tasks")]);setOverview({kpis:{leads:l.data.data.pagination.total,tasks:t.data.data.pagination.total},recentLeads:l.data.data.items});}
+    return;
+   }
+   const r=await api.get("/"+endpoints[page],{params:{search:query||undefined,limit:50}});
+   if(page==="notifications")setUnread(r.data.data.unread||0);
+   setData(r.data.data.items||[]);
+  }catch(err){setNotice(err.response?.data?.message||"Could not load data.");}
+ }
+ useEffect(()=>{refresh();},[user,page,query]);
+ useEffect(()=>{
+  if(!user)return;
+  const socket=io(import.meta.env.VITE_SOCKET_URL||"http://localhost:5000",{withCredentials:true});
+  socket.on("notification:new",()=>{setUnread(n=>n+1);setNotice("You have a new notification.");if(page==="notifications")refresh();});
+  return()=>socket.disconnect();
+ },[user,page]);
+ useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(""),4000);return()=>clearTimeout(timer);},[notice]);
+ async function openCreate(){
+  setForm({...emptyForm[page]});
+  if(["leads","tasks","contacts"].includes(page)){
+   try{const [c,u]=await Promise.all([api.get("/companies",{params:{limit:100}}),canManage?api.get("/users",{params:{limit:100}}):Promise.resolve({data:{data:{items:[]}}})]);setCompanies(c.data.data.items||[]);setUsers(u.data.data.items||[]);}catch{setCompanies([]);setUsers([]);}
+  }
+  setModal(true);
+ }
+ async function saveForm(e){
+  e.preventDefault();setBusy(true);
+  try{
+   const payload={...form};
+   if(page==="companies")["employees","annualRevenue"].forEach(k=>payload[k]=Number(payload[k]||0));
+   if(page==="leads"){payload.expectedValue=Number(payload.expectedValue||0);if(!payload.assignedTo)delete payload.assignedTo;if(!payload.contactId)delete payload.contactId;}
+   if(page==="tasks"){if(!payload.assignedTo)delete payload.assignedTo;if(!payload.companyId)delete payload.companyId;}
+   if(page==="campaigns"){payload.budget=Number(payload.budget||0);payload.audienceFilters={industry:payload.industry,city:payload.city,companySize:payload.companySize,minIntentScore:Number(payload.minIntentScore||0)};["industry","city","companySize","minIntentScore"].forEach(k=>delete payload[k]);}
+   const r=await api.post("/"+endpoints[page],payload);
+   setNotice(page==="campaigns"?"Campaign created. Audience: "+r.data.data.audienceCount+" companies.":"Record created successfully.");
+   setModal(false);refresh();
+  }catch(err){setNotice(err.response?.data?.message||"Could not save record.");}finally{setBusy(false);}
+ }
+ async function patch(path,body){try{await api.patch(path,body);refresh();}catch(err){setNotice(err.response?.data?.message||"Could not update record.");}}
+ async function markRead(item){await patch("/notifications/"+item._id+"/read",{});}
+ async function markAllRead(){try{await api.post("/notifications/read-all");refresh();}catch{setNotice("Could not update notifications.");}}
+ if(loading)return <div className="loading-screen">Loading MarketPulse...</div>;
+ if(!user)return <Login onLogin={login}/>;
+ const createAllowed=["companies","contacts","leads"].includes(page)?canManage:page==="campaigns"?canMarket:page==="tasks";
+ const statusTone=s=>["converted","completed","active","high"].includes(s)?"green":["lost","cancelled","inactive"].includes(s)?"red":["qualified","proposal","medium","high"].includes(s)?"amber":"blue";
+ function renderRows(){
+  if(page==="companies")return <div className="table-wrap"><table><thead><tr><th>Company</th><th>Industry</th><th>Location</th><th>Size</th><th>Intent</th><th>Status</th></tr></thead><tbody>{data.map(r=><tr key={r._id}><td><strong>{r.name}</strong><small>{r.website||"No website"}</small></td><td>{r.industry||"—"}</td><td>{[r.city,r.country].filter(Boolean).join(", ")||"—"}</td><td>{nice(r.companySize)}</td><td><div className="score"><strong>{r.intentScore}</strong><span className="score-track"><i style={{width:r.intentScore+"%"}}/></span></div></td><td><span className={"pill "+statusTone(r.intentLevel)}>{nice(r.intentLevel)}</span></td></tr>)}</tbody></table></div>;
+  if(page==="contacts")return <div className="table-wrap"><table><thead><tr><th>Contact</th><th>Designation</th><th>Company</th><th>Email</th><th>Phone</th></tr></thead><tbody>{data.map(r=><tr key={r._id}><td><strong>{r.firstName} {r.lastName}</strong></td><td>{r.title||"—"}</td><td>{r.companyId?.name||"—"}</td><td>{r.email||"—"}</td><td>{r.phone||"—"}</td></tr>)}</tbody></table></div>;
+  if(page==="leads")return <div className="table-wrap"><table><thead><tr><th>Lead</th><th>Company</th><th>Owner</th><th>Value</th><th>Stage</th><th>Update stage</th></tr></thead><tbody>{data.map(r=><tr key={r._id}><td><strong>{r.title}</strong><small>{r.source}</small></td><td>{r.companyId?.name||"—"}</td><td>{r.assignedTo?.name||"Unassigned"}</td><td>{money(r.expectedValue)}</td><td><span className={"pill "+statusTone(r.status)}>{nice(r.status)}</span></td><td><select value={r.status} onChange={e=>patch("/leads/"+r._id,{status:e.target.value})}>{["new","contacted","qualified","proposal","negotiation","converted","lost"].map(s=><option key={s} value={s}>{nice(s)}</option>)}</select></td></tr>)}</tbody></table></div>;
+  if(page==="tasks")return <div className="task-grid">{data.map(r=><article className="task-card" key={r._id}><div className="task-top"><span className={"pill "+statusTone(r.priority)}>{nice(r.priority)} priority</span><span className={"pill "+statusTone(r.status)}>{nice(r.status)}</span></div><h3>{r.title}</h3><p>{r.description||"No description"}</p><small>Due {r.dueAt?new Date(r.dueAt).toLocaleDateString():"not scheduled"} · {r.assignedTo?.name||"Unassigned"}</small><select value={r.status} onChange={e=>patch("/tasks/"+r._id,{status:e.target.value})}>{["pending","in_progress","completed","cancelled"].map(s=><option key={s} value={s}>{nice(s)}</option>)}</select></article>)}</div>;
+  if(page==="campaigns")return <div className="campaign-grid">{data.map(r=><article className="campaign-card" key={r._id}><div className="campaign-symbol">◉</div><span className={"pill "+statusTone(r.status)}>{nice(r.status)}</span><h3>{r.name}</h3><p>{r.description||"No campaign description"}</p><div className="campaign-metrics"><div><strong>{r.audienceCount}</strong><small>Accounts targeted</small></div><div><strong>{money(r.budget)}</strong><small>Budget</small></div><div><strong>{nice(r.channel)}</strong><small>Channel</small></div></div></article>)}</div>;
+  if(page==="activities")return <div className="table-wrap"><table><thead><tr><th>Event</th><th>Company</th><th>Page</th><th>Points</th><th>Date</th></tr></thead><tbody>{data.map(r=><tr key={r._id}><td><strong>{nice(r.eventType)}</strong></td><td>{r.companyId?.name||"—"}</td><td>{r.pagePath||"—"}</td><td>+{r.points}</td><td>{new Date(r.occurredAt).toLocaleString()}</td></tr>)}</tbody></table></div>;
+  if(page==="notifications")return <div className="notification-list">{data.map(r=><article className={r.readAt?"notification read":"notification"} key={r._id}><span className="notification-dot"/><div><strong>{r.title}</strong><p>{r.message}</p><small>{new Date(r.createdAt).toLocaleString()}</small></div>{!r.readAt&&<button className="text-button" onClick={()=>markRead(r)}>Mark read</button>}</article>)}</div>;
+ }
+ return <div className="app-shell">
+  <aside className="sidebar"><a className="brand" href="#"><span className="brand-mark">M</span><span><strong>marketpulse</strong><small>INTELLIGENCE WORKSPACE</small></span></a><p className="workspace-label">WORKSPACE</p><nav className="navigation">{visibleNav.map(([label,icon,key])=><button key={key} className={"nav-item "+(page===key?"active":"")} onClick={()=>{setPage(key);setQuery("");}}><span className="nav-icon">{icon}</span>{label}{key==="notifications"&&unread>0&&<span className="nav-count">{unread}</span>}</button>)}</nav><div className="sidebar-bottom"><div className="avatar">{user.name.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase()}</div><div className="user-meta"><strong>{user.name}</strong><small>{roles[user.role]}</small></div><button className="logout-button" onClick={logout} title="Sign out">↪</button></div></aside>
+  <main className="main-content"><header className="topbar"><div><span className="eyebrow">WORKSPACE / {page.toUpperCase()}</span><h1>{titles[page]}</h1><p className="muted">Build. Analyze. Prioritize. Convert.</p></div><div className="top-actions"><span className="role-pill">{roles[user.role]}</span><button className="notification-button" onClick={()=>setPage("notifications")}>♧{unread>0&&<i>{unread}</i>}</button></div></header>
+   {notice&&<div className="toast">{notice}<button onClick={()=>setNotice("")}>×</button></div>}
+   {page==="overview"?<Overview overview={overview} canAnalytics={canAnalytics}/>:<section className="content-panel"><div className="panel-toolbar"><div><h2>{titles[page]}</h2><p>Manage your workspace records stored in MongoDB.</p></div><div className="toolbar-actions">{["companies","contacts","leads","activities"].includes(page)&&<input className="search-input" placeholder="Search records..." value={query} onChange={e=>setQuery(e.target.value)}/ >}{page==="notifications"&&<button className="secondary-button" onClick={markAllRead}>Mark all read</button>}{createAllowed&&<button className="primary-button compact" onClick={openCreate}>＋ Create {page.slice(0,-1)}</button>}</div></div>{data.length?renderRows():<div className="empty-state"><span>⌁</span><h3>No {page} yet</h3><p>Records you create will appear here, backed by your MongoDB database.</p>{createAllowed&&<button className="primary-button compact" onClick={openCreate}>Create your first record</button>}</div>}</section>}
+   <footer className="footer"><span>MarketPulse · Sales intelligence workspace</span><span>Connected account · {user.email}</span></footer>
+  </main>
+  {modal&&<Modal title={"Create "+page.slice(0,-1)} onClose={()=>setModal(false)}><form className="form-grid" onSubmit={saveForm}>
+   {page==="companies"&&<><Field label="Company name"><input required value={form.name||""} onChange={e=>setForm({...form,name:e.target.value})}/></Field><Field label="Website"><input value={form.website||""} onChange={e=>setForm({...form,website:e.target.value})}/></Field><Field label="Industry"><input value={form.industry||""} onChange={e=>setForm({...form,industry:e.target.value})}/></Field><Field label="City"><input value={form.city||""} onChange={e=>setForm({...form,city:e.target.value})}/></Field><Field label="State"><input value={form.state||""} onChange={e=>setForm({...form,state:e.target.value})}/></Field><Field label="Country"><input value={form.country||""} onChange={e=>setForm({...form,country:e.target.value})}/></Field><Field label="Employees"><input type="number" min="0" value={form.employees||""} onChange={e=>setForm({...form,employees:e.target.value})}/></Field><Field label="Annual revenue (INR)"><input type="number" min="0" value={form.annualRevenue||""} onChange={e=>setForm({...form,annualRevenue:e.target.value})}/></Field><Field label="Company size"><select value={form.companySize} onChange={e=>setForm({...form,companySize:e.target.value})}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></Field></>}
+   {page==="contacts"&&<><Field label="First name"><input required value={form.firstName||""} onChange={e=>setForm({...form,firstName:e.target.value})}/></Field><Field label="Last name"><input required value={form.lastName||""} onChange={e=>setForm({...form,lastName:e.target.value})}/></Field><Field label="Email"><input type="email" value={form.email||""} onChange={e=>setForm({...form,email:e.target.value})}/></Field><Field label="Phone"><input value={form.phone||""} onChange={e=>setForm({...form,phone:e.target.value})}/></Field><Field label="Designation"><input value={form.title||""} onChange={e=>setForm({...form,title:e.target.value})}/></Field><Field label="Company"><select required value={form.companyId||""} onChange={e=>setForm({...form,companyId:e.target.value})}><option value="">Select company</option>{companies.map(c=><option key={c._id} value={c._id}>{c.name}</option>)}</select></Field></>}
+   {page==="leads"&&<><Field label="Lead title"><input required value={form.title||""} onChange={e=>setForm({...form,title:e.target.value})}/></Field><Field label="Company"><select required value={form.companyId||""} onChange={e=>setForm({...form,companyId:e.target.value})}><option value="">Select company</option>{companies.map(c=><option key={c._id} value={c._id}>{c.name}</option>)}</select></Field><Field label="Assign to"><select value={form.assignedTo||""} onChange={e=>setForm({...form,assignedTo:e.target.value})}><option value="">Unassigned</option>{users.map(u=><option key={u._id} value={u._id}>{u.name}</option>)}</select></Field><Field label="Expected value (INR)"><input type="number" min="0" value={form.expectedValue||""} onChange={e=>setForm({...form,expectedValue:e.target.value})}/></Field><Field label="Source"><input value={form.source||""} onChange={e=>setForm({...form,source:e.target.value})}/></Field><Field label="Notes"><textarea value={form.notes||""} onChange={e=>setForm({...form,notes:e.target.value})}/></Field></>}
+   {page==="tasks"&&<><Field label="Task title"><input required value={form.title||""} onChange={e=>setForm({...form,title:e.target.value})}/></Field><Field label="Priority"><select value={form.priority} onChange={e=>setForm({...form,priority:e.target.value})}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></Field><Field label="Due date"><input type="date" value={form.dueAt||""} onChange={e=>setForm({...form,dueAt:e.target.value})}/></Field><Field label="Assign to"><select value={form.assignedTo||""} onChange={e=>setForm({...form,assignedTo:e.target.value})}><option value="">Myself</option>{users.map(u=><option key={u._id} value={u._id}>{u.name}</option>)}</select></Field><Field label="Company"><select value={form.companyId||""} onChange={e=>setForm({...form,companyId:e.target.value})}><option value="">No company</option>{companies.map(c=><option key={c._id} value={c._id}>{c.name}</option>)}</select></Field><Field label="Description"><textarea value={form.description||""} onChange={e=>setForm({...form,description:e.target.value})}/></Field></>}
+   {page==="campaigns"&&<><Field label="Campaign name"><input required value={form.name||""} onChange={e=>setForm({...form,name:e.target.value})}/></Field><Field label="Channel"><select value={form.channel} onChange={e=>setForm({...form,channel:e.target.value})}>{["email","linkedin","event","webinar","other"].map(x=><option key={x} value={x}>{nice(x)}</option>)}</select></Field><Field label="Industry filter"><input value={form.industry||""} onChange={e=>setForm({...form,industry:e.target.value})}/></Field><Field label="City filter"><input value={form.city||""} onChange={e=>setForm({...form,city:e.target.value})}/></Field><Field label="Company size"><select value={form.companySize||""} onChange={e=>setForm({...form,companySize:e.target.value})}><option value="">Any size</option><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></Field><Field label="Minimum intent score"><input type="number" min="0" max="100" value={form.minIntentScore||0} onChange={e=>setForm({...form,minIntentScore:e.target.value})}/></Field><Field label="Budget (INR)"><input type="number" min="0" value={form.budget||""} onChange={e=>setForm({...form,budget:e.target.value})}/></Field><Field label="Description"><textarea value={form.description||""} onChange={e=>setForm({...form,description:e.target.value})}/></Field></>}
+   <div className="form-actions"><button type="button" className="secondary-button" onClick={()=>setModal(false)}>Cancel</button><button className="primary-button" disabled={busy}>{busy?"Saving...":"Save record"}</button></div>
+  </form></Modal>}
+ </div>;
 }
 
-export default App;
+function Overview({overview,canAnalytics}){
+ if(!overview)return <div className="loading-panel">Loading your workspace data...</div>;
+ const k=overview.kpis||{},max=Math.max(1,...(overview.leadsByStatus||[]).map(x=>x.count));
+ return <div className="overview-content"><section className="welcome-panel"><div className="welcome-copy"><span className="eyebrow light">YOUR SALES WORKSPACE</span><h2>Turn account signals into smarter conversations.</h2><p>Track your prospects, understand buying intent, and keep your sales workflow moving.</p></div><div className="welcome-graphic"><div className="graphic-ring ring-one"/><div className="graphic-ring ring-two"/><div className="graphic-core">M</div></div></section><div className="section-heading"><div><span className="eyebrow">LIVE FROM MONGODB</span><h2>Performance overview</h2></div><span className="phase-label">Updated on refresh</span></div><div className="stat-grid">{canAnalytics&&<Stat label="Company accounts" value={k.companies??0} detail="Active accounts" icon="▦"/>}<Stat label="Sales leads" value={k.leads??0} detail="Tracked opportunities" icon="↗"/>{canAnalytics&&<Stat label="High-intent accounts" value={k.highIntent??0} detail="Intent score 70–100" icon="✦"/>}{canAnalytics&&<Stat label="Campaigns" value={k.campaigns??0} detail="Saved campaigns" icon="◉"/>}{canAnalytics&&<Stat label="Converted leads" value={k.converted??0} detail={(k.conversionRate??0)+"% conversion rate"} icon="✓"/>}{!canAnalytics&&<Stat label="My tasks" value={k.tasks??0} detail="Assigned follow-ups" icon="☷"/>}</div>{canAnalytics&&<div className="dashboard-grid"><section className="content-panel chart-panel"><div className="panel-toolbar"><div><h2>Lead pipeline</h2><p>Current opportunities by stage</p></div></div>{(overview.leadsByStatus||[]).length?overview.leadsByStatus.map(item=><div className="bar-row" key={item._id}><span>{nice(item._id)}</span><div className="bar-track"><i style={{width:item.count/max*100+"%"}}/></div><strong>{item.count}</strong></div>):<p className="empty-inline">Create a lead to start your pipeline.</p>}</section><section className="content-panel"><div className="panel-toolbar"><div><h2>Companies by industry</h2><p>Account distribution</p></div></div>{(overview.companiesByIndustry||[]).length?overview.companiesByIndustry.map(item=><div className="industry-row" key={item._id}><span>{item._id}</span><strong>{item.count}</strong></div>):<p className="empty-inline">Add companies to see industry distribution.</p>}</section></div>}<section className="content-panel recent-panel"><div className="panel-toolbar"><div><h2>Recent leads</h2><p>Latest opportunities in your workspace</p></div></div>{(overview.recentLeads||[]).length?<div className="table-wrap"><table><thead><tr><th>Lead</th><th>Company</th><th>Stage</th><th>Created</th></tr></thead><tbody>{overview.recentLeads.map(lead=><tr key={lead._id}><td><strong>{lead.title}</strong></td><td>{lead.companyId?.name||"—"}</td><td><span className="pill blue">{nice(lead.status)}</span></td><td>{new Date(lead.createdAt).toLocaleDateString()}</td></tr>)}</tbody></table></div>:<div className="empty-state compact-empty"><h3>No leads yet</h3><p>Create a company and lead to start using MarketPulse.</p></div>}</section></div>;
+}
