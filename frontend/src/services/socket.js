@@ -1,0 +1,1 @@
+// Socket.IO is created in App.jsx and authenticated with the HTTP-only session cookie.
